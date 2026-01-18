@@ -1,0 +1,548 @@
+{% extends 'core/base.html' %}
+
+{% block title %}{{ child.user.get_full_name }} - Детальная информация{% endblock %}
+
+{% block extra_css %}
+<style>
+    .profile-header {
+        background: linear-gradient(135deg, #4e73df 0%, #224abe 100%);
+        color: white;
+        padding: 30px 0;
+        border-radius: 10px 10px 0 0;
+        margin-bottom: -50px;
+    }
+
+    .profile-avatar {
+        width: 100px;
+        height: 100px;
+        border-radius: 50%;
+        background: white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #4e73df;
+        font-size: 2.5em;
+        font-weight: bold;
+        border: 5px solid white;
+        margin: 0 auto;
+    }
+
+    .nav-tabs .nav-link {
+        border: none;
+        color: #6c757d;
+        font-weight: 500;
+    }
+
+    .nav-tabs .nav-link.active {
+        color: #4e73df;
+        border-bottom: 3px solid #4e73df;
+    }
+
+    .grade-badge-lg {
+        font-size: 1.2em;
+        padding: 8px 15px;
+    }
+
+    .subject-progress {
+        height: 8px;
+        border-radius: 4px;
+    }
+
+    .attendance-badge {
+        font-size: 0.9em;
+        padding: 5px 10px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Шапка профиля -->
+    <div class="profile-header">
+        <div class="container">
+            <div class="row align-items-center">
+                <div class="col-md-8">
+                    <h1 class="h3 mb-2">{{ child.user.get_full_name }}</h1>
+                    <p class="mb-0">
+                        <i class="bi bi-mortarboard"></i>
+                        {{ child.student_class.grade }}{{ child.student_class.letter }} класс
+                        <span class="mx-2">•</span>
+                        {{ child.student_class.specialization.name }}
+                    </p>
+                    <p class="mb-0">
+                        <i class="bi bi-person-badge"></i>
+                        Классный руководитель: {{ child.student_class.class_teacher.get_full_name }}
+                    </p>
+                </div>
+                <div class="col-md-4 text-end">
+                    <div class="profile-avatar">
+                        {{ child.user.first_name|first }}{{ child.user.last_name|first }}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Навигация -->
+    <div class="card shadow mb-4">
+        <div class="card-body py-3">
+            <ul class="nav nav-tabs" id="childTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="grades-tab" data-bs-toggle="tab"
+                            data-bs-target="#grades" type="button">
+                        <i class="bi bi-star"></i> Оценки
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="homework-tab" data-bs-toggle="tab"
+                            data-bs-target="#homework" type="button">
+                        <i class="bi bi-journal-text"></i> Домашние задания
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="attendance-tab" data-bs-toggle="tab"
+                            data-bs-target="#attendance" type="button">
+                        <i class="bi bi-calendar-check"></i> Посещаемость
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="schedule-tab" data-bs-toggle="tab"
+                            data-bs-target="#schedule" type="button">
+                        <i class="bi bi-calendar-week"></i> Расписание
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="info-tab" data-bs-toggle="tab"
+                            data-bs-target="#info" type="button">
+                        <i class="bi bi-info-circle"></i> Информация
+                    </button>
+                </li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- Контент табов -->
+    <div class="tab-content" id="childTabsContent">
+        <!-- Таб с оценками -->
+        <div class="tab-pane fade show active" id="grades" role="tabpanel">
+            <div class="row">
+                <!-- Статистика -->
+                <div class="col-lg-4 mb-4">
+                    <div class="card shadow">
+                        <div class="card-header py-3">
+                            <h6 class="m-0 font-weight-bold text-primary">
+                                <i class="bi bi-graph-up"></i> Статистика оценок
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="text-center mb-4">
+                                <div class="display-4 text-primary mb-2">{{ avg_grade|default:'-' }}</div>
+                                <div class="text-muted">Средний балл</div>
+                            </div>
+
+                            <div class="row text-center">
+                                <div class="col-6 mb-3">
+                                    <div class="h4 text-success">{{ grades_5 }}</div>
+                                    <div class="text-muted">Пятерок</div>
+                                </div>
+                                <div class="col-6 mb-3">
+                                    <div class="h4 text-info">{{ grades_4 }}</div>
+                                    <div class="text-muted">Четверок</div>
+                                </div>
+                                <div class="col-6">
+                                    <div class="h4 text-warning">{{ grades_3 }}</div>
+                                    <div class="text-muted">Троек</div>
+                                </div>
+                                <div class="col-6">
+                                    <div class="h4 text-danger">{{ grades_2 }}</div>
+                                    <div class="text-muted">Двоек</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Прогресс по предметам -->
+                    <div class="card shadow mt-4">
+                        <div class="card-header py-3">
+                            <h6 class="m-0 font-weight-bold text-primary">
+                                <i class="bi bi-bar-chart"></i> Успеваемость по предметам
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            {% for subject in subject_stats %}
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between mb-1">
+                                    <span>{{ subject.name }}</span>
+                                    <span>{{ subject.avg_grade|default:'-' }}/5.0</span>
+                                </div>
+                                <div class="progress subject-progress">
+                                    <div class="progress-bar
+                                        {% if subject.avg_grade >= 4.5 %}bg-success
+                                        {% elif subject.avg_grade >= 3.5 %}bg-info
+                                        {% elif subject.avg_grade >= 2.5 %}bg-warning
+                                        {% else %}bg-danger{% endif %}"
+                                        style="width: {{ subject.percentage }}%">
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Таблица оценок -->
+                <div class="col-lg-8 mb-4">
+                    <div class="card shadow">
+                        <div class="card-header py-3 d-flex justify-content-between align-items-center">
+                            <h6 class="m-0 font-weight-bold text-primary">
+                                <i class="bi bi-table"></i> Все оценки
+                            </h6>
+                            <div class="dropdown">
+                                <button class="btn btn-outline-primary btn-sm dropdown-toggle"
+                                        type="button" data-bs-toggle="dropdown">
+                                    <i class="bi bi-filter"></i> Фильтр
+                                </button>
+                                <div class="dropdown-menu">
+                                    <a class="dropdown-item" href="#">Все предметы</a>
+                                    <div class="dropdown-divider"></div>
+                                    {% for subject in subjects %}
+                                    <a class="dropdown-item" href="#">{{ subject.name }}</a>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="table table-hover">
+                                    <thead>
+                                        <tr>
+                                            <th>Дата</th>
+                                            <th>Предмет</th>
+                                            <th>Оценка</th>
+                                            <th>Учитель</th>
+                                            <th>Комментарий</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for grade in grades %}
+                                        <tr>
+                                            <td>{{ grade.date|date:"d.m.Y" }}</td>
+                                            <td>
+                                                <i class="bi
+                                                    {% if grade.subject.name == 'Математика' %}bi-calculator
+                                                    {% elif grade.subject.name == 'Русский язык' %}bi-fonts
+                                                    {% elif grade.subject.name == 'Чтение' %}bi-book
+                                                    {% elif grade.subject.name == 'Физкультура' %}bi-heart-pulse
+                                                    {% else %}bi-journal-text{% endif %}"></i>
+                                                {{ grade.subject.name }}
+                                            </td>
+                                            <td>
+                                                <span class="badge grade-badge-lg
+                                                    {% if grade.grade == 5 %}bg-success
+                                                    {% elif grade.grade == 4 %}bg-info
+                                                    {% elif grade.grade == 3 %}bg-warning
+                                                    {% else %}bg-danger{% endif %}">
+                                                    {{ grade.grade }}
+                                                </span>
+                                            </td>
+                                            <td>{{ grade.teacher.user.get_full_name|default:"—" }}</td>
+                                            <td>{{ grade.comment|default:"—" }}</td>
+                                        </tr>
+                                        {% empty %}
+                                        <tr>
+                                            <td colspan="5" class="text-center py-4">
+                                                <i class="bi bi-emoji-neutral fa-2x text-muted mb-3"></i>
+                                                <h5>Оценок пока нет</h5>
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Таб с домашними заданиями -->
+        <div class="tab-pane fade" id="homework" role="tabpanel">
+            <div class="row">
+                <div class="col-12">
+                    <div class="card shadow mb-4">
+                        <div class="card-header py-3">
+                            <h6 class="m-0 font-weight-bold text-primary">
+                                <i class="bi bi-journal-check"></i> Текущие домашние задания
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            {% if homework_current %}
+                                {% for hw in homework_current %}
+                                <div class="card mb-3 border-left-primary">
+                                    <div class="card-body">
+                                        <div class="row align-items-center">
+                                            <div class="col-md-8">
+                                                <h5 class="card-title">{{ hw.lesson.subject.name }}</h5>
+                                                <p class="card-text">{{ hw.description }}</p>
+                                                <div class="text-muted small">
+                                                    <i class="bi bi-calendar-plus"></i> Задано: {{ hw.date_assigned|date:"d.m.Y" }}
+                                                    <span class="mx-2">•</span>
+                                                    <i class="bi bi-calendar-check"></i> Сдать до: {{ hw.date_due|date:"d.m.Y" }}
+                                                    <span class="mx-2">•</span>
+                                                    <i class="bi bi-person"></i> Учитель: {{ hw.teacher.user.get_full_name }}
+                                                </div>
+                                            </div>
+                                            <div class="col-md-4 text-end">
+                                                {% if hw.is_overdue %}
+                                                <span class="badge bg-danger">Просрочено</span>
+                                                {% elif hw.is_due_today %}
+                                                <span class="badge bg-warning">На сегодня</span>
+                                                {% endif %}
+                                                <div class="mt-2">
+                                                    <button class="btn btn-outline-primary btn-sm">
+                                                        <i class="bi bi-check-circle"></i> Отметить выполненным
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            {% else %}
+                            <div class="text-center py-4">
+                                <i class="bi bi-emoji-smile fa-3x text-muted mb-3"></i>
+                                <h5>Домашних заданий нет</h5>
+                                <p class="text-muted">Все задания выполнены или не заданы</p>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Таб с посещаемостью -->
+        <div class="tab-pane fade" id="attendance" role="tabpanel">
+            <div class="row">
+                <div class="col-md-6 mb-4">
+                    <div class="card shadow">
+                        <div class="card-header py-3">
+                            <h6 class="m-0 font-weight-bold text-primary">
+                                <i class="bi bi-calendar-week"></i> Посещаемость
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="text-center mb-4">
+                                <div class="display-4 text-success mb-2">{{ attendance_percentage }}%</div>
+                                <div class="text-muted">Посещаемость за месяц</div>
+                            </div>
+
+                            <div class="row text-center">
+                                <div class="col-4">
+                                    <div class="h4 text-success">{{ present_days }}</div>
+                                    <div class="text-muted">Присутствовал</div>
+                                </div>
+                                <div class="col-4">
+                                    <div class="h4 text-warning">{{ absent_days }}</div>
+                                    <div class="text-muted">Отсутствовал</div>
+                                </div>
+                                <div class="col-4">
+                                    <div class="h4 text-info">{{ late_days }}</div>
+                                    <div class="text-muted">Опоздал</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6 mb-4">
+                    <div class="card shadow">
+                        <div class="card-header py-3">
+                            <h6 class="m-0 font-weight-bold text-primary">
+                                <i class="bi bi-calendar-date"></i> Последние отметки
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="timeline">
+                                {% for record in attendance_records %}
+                                <div class="d-flex mb-3">
+                                    <div class="me-3">
+                                        <span class="badge attendance-badge
+                                            {% if record.status == 'present' %}bg-success
+                                            {% elif record.status == 'absent' %}bg-danger
+                                            {% else %}bg-warning{% endif %}">
+                                            {% if record.status == 'present' %}Присутствовал
+                                            {% elif record.status == 'absent' %}Отсутствовал
+                                            {% else %}Опоздал{% endif %}
+                                        </span>
+                                    </div>
+                                    <div>
+                                        <div class="fw-bold">{{ record.date|date:"d.m.Y" }}</div>
+                                        <small class="text-muted">{{ record.reason|default:"—" }}</small>
+                                    </div>
+                                </div>
+                                {% empty %}
+                                <div class="text-center text-muted py-3">
+                                    <i class="bi bi-calendar-x"></i>
+                                    <p class="mb-0">Записей о посещаемости нет</p>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Таб с расписанием -->
+        <div class="tab-pane fade" id="schedule" role="tabpanel">
+            <div class="text-center py-5">
+                <i class="bi bi-calendar-week fa-3x text-muted mb-3"></i>
+                <h4>Расписание занятий</h4>
+                <p class="text-muted mb-4">Просмотр расписания вашего ребенка</p>
+                <a href="{% url 'parent_schedule_child' child.id %}" class="btn btn-primary btn-lg">
+                    <i class="bi bi-calendar-week"></i> Перейти к расписанию
+                </a>
+            </div>
+        </div>
+
+        <!-- Таб с информацией -->
+        <div class="tab-pane fade" id="info" role="tabpanel">
+            <div class="row">
+                <div class="col-md-6 mb-4">
+                    <div class="card shadow">
+                        <div class="card-header py-3">
+                            <h6 class="m-0 font-weight-bold text-primary">
+                                <i class="bi bi-person"></i> Личная информация
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            <table class="table table-borderless">
+                                <tr>
+                                    <td style="width: 40%"><strong>ФИО:</strong></td>
+                                    <td>{{ child.user.get_full_name }}</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Дата рождения:</strong></td>
+                                    <td>{{ child.user.birth_date|date:"d.m.Y"|default:"—" }}</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Email:</strong></td>
+                                    <td>{{ child.user.email|default:"—" }}</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Телефон:</strong></td>
+                                    <td>{{ child.user.phone|default:"—" }}</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Адрес:</strong></td>
+                                    <td>{{ child.user.address|default:"—" }}</td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6 mb-4">
+                    <div class="card shadow">
+                        <div class="card-header py-3">
+                            <h6 class="m-0 font-weight-bold text-primary">
+                                <i class="bi bi-mortarboard"></i> Учебная информация
+                            </h6>
+                        </div>
+                        <div class="card-body">
+                            <table class="table table-borderless">
+                                <tr>
+                                    <td style="width: 40%"><strong>Класс:</strong></td>
+                                    <td>{{ child.student_class.grade }}{{ child.student_class.letter }}</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Специализация:</strong></td>
+                                    <td>{{ child.student_class.specialization.name }}</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Кл. руководитель:</strong></td>
+                                    <td>{{ child.student_class.class_teacher.get_full_name }}</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Год обучения:</strong></td>
+                                    <td>{{ current_year }}-{{ current_year|add:1 }} учебный год</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Статус:</strong></td>
+                                    <td>
+                                        <span class="badge bg-success">Активный</span>
+                                    </td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Учителя -->
+            <div class="card shadow">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">
+                        <i class="bi bi-people"></i> Учителя
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        {% for teacher in teachers %}
+                        <div class="col-md-4 mb-3">
+                            <div class="card border-left-primary h-100">
+                                <div class="card-body">
+                                    <h6 class="card-title">{{ teacher.user.get_full_name }}</h6>
+                                    <p class="card-text small">
+                                        <strong>Предмет:</strong> {{ teacher.subjects_display }}<br>
+                                        <strong>Email:</strong> {{ teacher.user.email|default:"—" }}<br>
+                                        <strong>Телефон:</strong> {{ teacher.user.phone|default:"—" }}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                        {% empty %}
+                        <div class="col-12 text-center">
+                            <p class="text-muted">Информация об учителях отсутствует</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Активация табов при загрузке страницы
+        const triggerTabList = document.querySelectorAll('#childTabs button');
+        triggerTabList.forEach(triggerEl => {
+            triggerEl.addEventListener('click', function() {
+                const tab = new bootstrap.Tab(this);
+                tab.show();
+            });
+        });
+
+        // Сохранение активного таба в localStorage
+        const childTabs = document.getElementById('childTabs');
+        childTabs.addEventListener('click', function(e) {
+            if (e.target.tagName === 'BUTTON') {
+                localStorage.setItem('activeChildTab', e.target.id);
+            }
+        });
+
+        // Восстановление активного таба
+        const activeTab = localStorage.getItem('activeChildTab');
+        if (activeTab) {
+            const tabElement = document.querySelector(`#${activeTab}`);
+            if (tabElement) {
+                new bootstrap.Tab(tabElement).show();
+            }
+        }
+    });
+</script>
+{% endblock %}

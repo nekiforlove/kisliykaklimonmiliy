@@ -1,0 +1,188 @@
+{% extends 'core/base.html' %}
+
+{% block title %}{% if grade %}Редактировать оценку{% else %}Добавить оценку{% endif %}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row justify-content-center">
+        <div class="col-xl-6 col-lg-8">
+            <div class="card shadow mb-4">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">
+                        <i class="bi bi-pencil"></i>
+                        {% if grade %}Редактировать оценку{% else %}Добавить новую оценку{% endif %}
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <form method="post" id="gradeForm">
+                        {% csrf_token %}
+
+                        {% if form.errors %}
+                        <div class="alert alert-danger">
+                            <strong>Ошибка!</strong> Пожалуйста, проверьте введенные данные.
+                            {% for field, errors in form.errors.items %}
+                                {% for error in errors %}
+                                    <div>{{ field }}: {{ error }}</div>
+                                {% endfor %}
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Ученик *</label>
+                                {{ form.student }}
+                                {% if form.student.errors %}
+                                <div class="text-danger small">{{ form.student.errors }}</div>
+                                {% endif %}
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label">Предмет *</label>
+                                {{ form.subject }}
+                                {% if form.subject.errors %}
+                                <div class="text-danger small">{{ form.subject.errors }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-4">
+                                <label class="form-label">Оценка *</label>
+                                {{ form.grade }}
+                                {% if form.grade.errors %}
+                                <div class="text-danger small">{{ form.grade.errors }}</div>
+                                {% endif %}
+                            </div>
+
+                            <div class="col-md-8">
+                                <label class="form-label">Дата *</label>
+                                {{ form.date }}
+                                {% if form.date.errors %}
+                                <div class="text-danger small">{{ form.date.errors }}</div>
+                                {% endif %}
+                                <div class="form-text">Выберите дату выставления оценки</div>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Урок (необязательно)</label>
+                            {{ form.lesson }}
+                            {% if form.lesson.errors %}
+                            <div class="text-danger small">{{ form.lesson.errors }}</div>
+                            {% endif %}
+                            <div class="form-text">Можно выбрать конкретный урок</div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Комментарий</label>
+                            {{ form.comment }}
+                            {% if form.comment.errors %}
+                            <div class="text-danger small">{{ form.comment.errors }}</div>
+                            {% endif %}
+                            <div class="form-text">Например: "За контрольную работу", "Устный ответ", "Домашнее задание"</div>
+                        </div>
+
+                        <div class="d-flex justify-content-between">
+                            <a href="{% url 'teacher_gradebook' %}" class="btn btn-secondary">
+                                <i class="bi bi-arrow-left"></i> Отмена
+                            </a>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-save"></i> {% if grade %}Обновить{% else %}Добавить{% endif %} оценку
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            {% if grade %}
+            <!-- Информация об оценке -->
+            <div class="card shadow">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">
+                        <i class="bi bi-info-circle"></i> Информация об оценке
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <p><strong>Ученик:</strong> {{ grade.student.user.get_full_name }}</p>
+                            <p><strong>Класс:</strong> {{ grade.student.student_class }}</p>
+                            <p><strong>Учитель:</strong> {{ grade.teacher.user.get_full_name }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <p><strong>Дата выставления:</strong> {{ grade.date|date:"d.m.Y" }}</p>
+                            <p><strong>Дата создания:</strong> {{ grade.created_at|date:"d.m.Y H:i" }}</p>
+                            {% if grade.updated_at %}
+                            <p><strong>Последнее изменение:</strong> {{ grade.updated_at|date:"d.m.Y H:i" }}</p>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Автоматическое заполнение даты сегодняшним днем
+        const dateField = document.querySelector('input[name="date"]');
+        if (dateField && !dateField.value) {
+            const today = new Date().toISOString().split('T')[0];
+            dateField.value = today;
+        }
+
+        // Валидация формы
+        const form = document.getElementById('gradeForm');
+        if (form) {
+            form.addEventListener('submit', function(e) {
+                const dateField = document.querySelector('input[name="date"]');
+                const studentField = document.querySelector('select[name="student"]');
+                const subjectField = document.querySelector('select[name="subject"]');
+                const gradeField = document.querySelector('select[name="grade"]');
+
+                let hasErrors = false;
+
+                if (!dateField.value) {
+                    dateField.style.borderColor = '#dc3545';
+                    hasErrors = true;
+                }
+
+                if (!studentField.value) {
+                    studentField.style.borderColor = '#dc3545';
+                    hasErrors = true;
+                }
+
+                if (!subjectField.value) {
+                    subjectField.style.borderColor = '#dc3545';
+                    hasErrors = true;
+                }
+
+                if (!gradeField.value) {
+                    gradeField.style.borderColor = '#dc3545';
+                    hasErrors = true;
+                }
+
+                if (hasErrors) {
+                    e.preventDefault();
+                    alert('Пожалуйста, заполните все обязательные поля');
+                }
+            });
+
+            // Сброс цвета границы при изменении
+            ['date', 'student', 'subject', 'grade'].forEach(fieldName => {
+                const field = form.querySelector(`[name="${fieldName}"]`);
+                if (field) {
+                    field.addEventListener('change', function() {
+                        this.style.borderColor = '#ced4da';
+                    });
+                }
+            });
+        }
+    });
+</script>
+{% endblock %}
+{% endblock %}

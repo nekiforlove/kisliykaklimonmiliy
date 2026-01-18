@@ -1,0 +1,347 @@
+{% extends 'core/base.html' %}
+{% load custom_filters %}
+
+{% block title %}Расписание - {{ student.user.get_full_name }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .schedule-table {
+        background: white;
+        border-radius: 10px;
+        overflow: hidden;
+        box-shadow: 0 2px 15px rgba(0,0,0,0.1);
+    }
+
+    .time-slot {
+        background: #f8f9fc;
+        border-right: 1px solid #e3e6f0;
+        padding: 15px;
+        text-align: center;
+        font-weight: bold;
+    }
+
+    .lesson-cell {
+        padding: 15px;
+        border-bottom: 1px solid #e3e6f0;
+        transition: all 0.3s;
+        min-height: 100px;
+    }
+
+    .lesson-cell:hover {
+        background: #f0f3ff;
+    }
+
+    .current-lesson {
+        background: #e3f2fd !important;
+        border-left: 4px solid #2196f3 !important;
+    }
+
+    .day-header {
+        background: #4e73df;
+        color: white;
+        padding: 15px;
+        text-align: center;
+        font-weight: bold;
+    }
+
+    .today-highlight {
+        background: #fff3cd !important;
+        border: 2px solid #ffc107 !important;
+    }
+
+    .subject-icon-small {
+        width: 30px;
+        height: 30px;
+        background: #4e73df;
+        color: white;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin-right: 8px;
+    }
+
+    .no-lesson {
+        color: #858796;
+        font-style: italic;
+        text-align: center;
+        padding: 10px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Заголовок -->
+    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+        <h1 class="h3 mb-0 text-gray-800">📅 Расписание уроков</h1>
+        <div class="d-flex align-items-center">
+            <span class="mr-3">
+                <i class="bi bi-calendar-week"></i>
+                {{ student.student_class }} класс
+            </span>
+        </div>
+    </div>
+
+    <!-- Информация о классе -->
+    <div class="row mb-4">
+        <div class="col-md-6 mb-4">
+            <div class="card shadow">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">
+                        <i class="bi bi-info-circle"></i> Информация о классе
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <p><strong>Класс:</strong> {{ student.student_class }}</p>
+                            <p><strong>Специализация:</strong> {{ student.student_class.specialization.name }}</p>
+                            <p><strong>Классный руководитель:</strong><br>
+                               {{ student.student_class.class_teacher.get_full_name }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <p><strong>Количество уроков:</strong> {{ time_slots|length }} в день</p>
+                            <p><strong>Начало занятий:</strong> 8:00</p>
+                            <p><strong>Окончание:</strong> 13:45</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 mb-4">
+            <div class="card shadow">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">
+                        <i class="bi bi-calendar-check"></i> Сегодня
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <h5>{{ today|date:"l, d.m.Y" }}</h5>
+                    <div id="today-lessons">
+                        <!-- Сегодняшние уроки будут показаны через JavaScript -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Расписание на неделю -->
+    <div class="card shadow mb-4 schedule-table">
+        <div class="card-header py-3">
+            <h6 class="m-0 font-weight-bold text-primary">
+                <i class="bi bi-calendar-range"></i> Расписание на неделю
+            </h6>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-bordered mb-0">
+                <thead>
+                    <tr>
+                        <th style="width: 10%" class="time-slot">Время</th>
+                        {% for day_name in day_names %}
+                        <th style="width: 18%" class="day-header
+                            {% if day_name == today_day %}today-highlight{% endif %}">
+                            {{ day_name }}
+                        </th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for time_slot in time_slots %}
+                    <tr>
+                        <td class="time-slot align-middle">
+                            <strong>{{ time_slot.time }}</strong>
+                        </td>
+
+                        {% for day_code in day_codes %}
+                        <td class="lesson-cell">
+                            {% with day_index=forloop.counter0 %}
+                                {% with day_name=day_names|get_item:day_index %}
+                                    {% with lesson_key=day_code|add:"_"|add:time_slot.number|stringformat:"s" %}
+                                        {% if schedule|get_item:day_code %}
+                                            {% with day_schedule=schedule|get_item:day_code %}
+                                                {% with lesson=day_schedule|get_item:time_slot.number %}
+                                                    {% if lesson %}
+                                                    <div class="lesson-content">
+                                                        <div class="d-flex align-items-start mb-2">
+                                                            <div class="subject-icon-small">
+                                                                {% if lesson.subject.name == "Математика" %}
+                                                                <i class="bi bi-calculator"></i>
+                                                                {% elif lesson.subject.name == "Русский язык" %}
+                                                                <i class="bi bi-fonts"></i>
+                                                                {% elif lesson.subject.name == "Чтение" %}
+                                                                <i class="bi bi-book"></i>
+                                                                {% elif lesson.subject.name == "Физкультура" %}
+                                                                <i class="bi bi-heart-pulse"></i>
+                                                                {% else %}
+                                                                <i class="bi bi-journal-text"></i>
+                                                                {% endif %}
+                                                            </div>
+                                                            <div>
+                                                                <strong>{{ lesson.subject.name }}</strong>
+                                                                <br>
+                                                                <small class="text-muted">
+                                                                    <i class="bi bi-person"></i>
+                                                                    {{ lesson.teacher.user.get_full_name|default:"Учитель" }}
+                                                                </small>
+                                                            </div>
+                                                        </div>
+
+                                                        <div class="lesson-details">
+                                                            <span class="badge bg-secondary lesson-badge">
+                                                                <i class="bi bi-geo-alt"></i> {{ lesson.room }}
+                                                            </span>
+                                                        </div>
+
+                                                        {% if day_name == today_day %}
+                                                        <div class="mt-2">
+                                                            <span class="badge bg-info">
+                                                                <i class="bi bi-calendar-check"></i> Сегодня
+                                                            </span>
+                                                        </div>
+                                                        {% endif %}
+                                                    </div>
+                                                    {% else %}
+                                                    <div class="no-lesson">
+                                                        <i class="bi bi-dash-circle"></i>
+                                                        <div class="small">Нет урока</div>
+                                                    </div>
+                                                    {% endif %}
+                                                {% endwith %}
+                                            {% endwith %}
+                                        {% else %}
+                                        <div class="no-lesson">
+                                            <i class="bi bi-dash-circle"></i>
+                                            <div class="small">Нет урока</div>
+                                        </div>
+                                        {% endif %}
+                                    {% endwith %}
+                                {% endwith %}
+                            {% endwith %}
+                        </td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Условные обозначения -->
+    <div class="row mt-4">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h6 class="mb-0"><i class="bi bi-bookmark-check"></i> Условные обозначения</h6>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <span class="badge bg-secondary lesson-badge">
+                                <i class="bi bi-geo-alt"></i> 101
+                            </span>
+                            <small> — Кабинет</small>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <span class="badge bg-info">
+                                <i class="bi bi-calendar-check"></i> Сегодня
+                            </span>
+                            <small> — Сегодняшний день</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h6 class="mb-0"><i class="bi bi-people"></i> Учителя</h6>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        {% for teacher in teachers %}
+                        <div class="col-md-6 mb-2">
+                            <i class="bi bi-person-circle"></i>
+                            <strong>{{ teacher.user.get_full_name }}</strong>
+                            <br>
+                            <small class="text-muted">
+                                {{ teacher.subjects.all|join:", "|truncatechars:30 }}
+                            </small>
+                        </div>
+                        {% empty %}
+                        <div class="col-12">
+                            <p class="text-muted text-center">Информация об учителях отсутствует</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Подсветка сегодняшнего дня
+        const todayCell = document.querySelector('.today-highlight');
+        if (todayCell) {
+            todayCell.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+            // Показываем сегодняшние уроки
+            const todayRow = todayCell.closest('tr');
+            if (todayRow) {
+                const lessons = todayRow.querySelectorAll('.lesson-cell');
+                let todayLessonsHtml = '<ul class="list-group list-group-flush">';
+                lessons.forEach(cell => {
+                    const subject = cell.querySelector('strong');
+                    const teacher = cell.querySelector('.text-muted');
+                    const room = cell.querySelector('.bg-secondary');
+
+                    if (subject && teacher && room) {
+                        todayLessonsHtml += `
+                            <li class="list-group-item d-flex justify-content-between align-items-center">
+                                <div>
+                                    <strong>${subject.textContent}</strong><br>
+                                    <small>${teacher.textContent}</small>
+                                </div>
+                                <span class="badge bg-primary">${room.textContent}</span>
+                            </li>
+                        `;
+                    }
+                });
+                todayLessonsHtml += '</ul>';
+
+                document.getElementById('today-lessons').innerHTML = todayLessonsHtml;
+            }
+        }
+
+        // Подсветка текущего урока
+        const now = new Date();
+        const currentHour = now.getHours();
+        const currentMinute = now.getMinutes();
+        const currentTime = currentHour * 60 + currentMinute;
+
+        document.querySelectorAll('.lesson-cell').forEach(cell => {
+            const timeText = cell.closest('tr').querySelector('.time-slot strong')?.textContent;
+            if (timeText && timeText.includes('-')) {
+                const [startStr, endStr] = timeText.split('-');
+                const [startHour, startMinute] = startStr.split(':').map(Number);
+                const [endHour, endMinute] = endStr.split(':').map(Number);
+
+                const startTime = startHour * 60 + startMinute;
+                const endTime = endHour * 60 + endMinute;
+
+                if (currentTime >= startTime && currentTime <= endTime) {
+                    cell.classList.add('current-lesson');
+                    cell.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            }
+        });
+    });
+</script>
+{% endblock %}

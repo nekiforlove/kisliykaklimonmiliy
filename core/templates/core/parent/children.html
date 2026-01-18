@@ -1,0 +1,318 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Мои дети - {{ parent.get_full_name }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .child-card {
+        border-radius: 15px;
+        overflow: hidden;
+        transition: all 0.3s;
+        border: none;
+        box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+    }
+
+    .child-card:hover {
+        transform: translateY(-10px);
+        box-shadow: 0 15px 30px rgba(0,0,0,0.2);
+    }
+
+    .child-avatar {
+        width: 80px;
+        height: 80px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-size: 2em;
+        margin: -40px auto 20px;
+    }
+
+    .child-stats {
+        background: #f8f9fc;
+        border-radius: 10px;
+        padding: 10px;
+        margin-top: 15px;
+    }
+
+    .stat-item {
+        text-align: center;
+        padding: 5px;
+    }
+
+    .stat-value {
+        font-weight: bold;
+        font-size: 1.2em;
+        color: #4e73df;
+    }
+
+    .stat-label {
+        font-size: 0.8em;
+        color: #858796;
+    }
+
+    .empty-children {
+        height: 400px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+    }
+
+    .child-badge {
+        position: absolute;
+        top: 15px;
+        right: 15px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Заголовок -->
+    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+        <h1 class="h3 mb-0 text-gray-800">👨‍👩‍👧‍👦 Мои дети</h1>
+        <div class="d-flex align-items-center">
+            <span class="badge bg-primary fs-6">
+                {{ children_count }} {% if children_count == 1 %}ребенок{% elif children_count < 5 %}ребенка{% else %}детей{% endif %}
+            </span>
+        </div>
+    </div>
+
+    {% if children %}
+    <!-- Карточки детей -->
+    <div class="row">
+        {% for child in children %}
+        <div class="col-xl-4 col-md-6 mb-4">
+            <div class="card child-card">
+                <div class="card-header position-relative"
+                     style="background: linear-gradient(135deg, #{{ child.color1|default:'4e73df' }} 0%, #{{ child.color2|default:'224abe' }} 100%);
+                            height: 100px;">
+                    {% if child.is_online %}
+                    <span class="child-badge badge bg-success">
+                        <i class="bi bi-wifi"></i> Онлайн
+                    </span>
+                    {% endif %}
+                </div>
+
+                <div class="card-body text-center pt-0">
+                    <div class="child-avatar">
+                        {{ child.user.first_name|first }}{{ child.user.last_name|first }}
+                    </div>
+
+                    <h4 class="card-title mb-1">{{ child.user.get_full_name }}</h4>
+                    <p class="card-text text-muted mb-3">
+                        {{ child.student_class.grade }}{{ child.student_class.letter }} класс
+                        <br>
+                        <small>{{ child.student_class.specialization.name }}</small>
+                    </p>
+
+                    <div class="child-stats">
+                        <div class="row">
+                            <div class="col-4">
+                                <div class="stat-item">
+                                    <div class="stat-value">{{ child.avg_grade|default:'-' }}</div>
+                                    <div class="stat-label">Средний балл</div>
+                                </div>
+                            </div>
+                            <div class="col-4">
+                                <div class="stat-item">
+                                    <div class="stat-value">{{ child.grades_count }}</div>
+                                    <div class="stat-label">Оценок</div>
+                                </div>
+                            </div>
+                            <div class="col-4">
+                                <div class="stat-item">
+                                    <div class="stat-value">{{ child.homework_count }}</div>
+                                    <div class="stat-label">ДЗ</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-4">
+                        <div class="btn-group w-100" role="group">
+                            <a href="{% url 'parent_child_detail' child.id %}"
+                               class="btn btn-primary">
+                                <i class="bi bi-person-lines-fill"></i> Профиль
+                            </a>
+                            <a href="{% url 'parent_schedule_child' child.id %}"
+                               class="btn btn-outline-primary">
+                                <i class="bi bi-calendar-week"></i> Расписание
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card-footer bg-transparent border-top-0">
+                    <small class="text-muted">
+                        <i class="bi bi-person-badge"></i>
+                        Кл. руководитель: {{ child.student_class.class_teacher.get_full_name }}
+                    </small>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Общая статистика -->
+    <div class="row mt-4">
+        <div class="col-lg-8">
+            <div class="card shadow">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">
+                        <i class="bi bi-graph-up"></i> Общая успеваемость
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-md-3 mb-3">
+                            <div class="h2 text-primary">{{ overall_stats.avg_grade|default:'-' }}</div>
+                            <div class="text-muted">Средний балл</div>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <div class="h2 text-success">{{ overall_stats.excellent_count }}</div>
+                            <div class="text-muted">Пятерок</div>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <div class="h2 text-warning">{{ overall_stats.homework_count }}</div>
+                            <div class="text-muted">Домашних заданий</div>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <div class="h2 text-info">{{ overall_stats.attendance }}%</div>
+                            <div class="text-muted">Посещаемость</div>
+                        </div>
+                    </div>
+
+                    <!-- Прогресс по предметам -->
+                    <div class="mt-4">
+                        <h6>Успеваемость по предметам:</h6>
+                        {% for subject in subject_stats %}
+                        <div class="mb-2">
+                            <div class="d-flex justify-content-between mb-1">
+                                <span>{{ subject.name }}</span>
+                                <span>{{ subject.avg_grade|default:'-' }}/5.0</span>
+                            </div>
+                            <div class="progress" style="height: 10px;">
+                                <div class="progress-bar
+                                    {% if subject.avg_grade >= 4.5 %}bg-success
+                                    {% elif subject.avg_grade >= 3.5 %}bg-info
+                                    {% elif subject.avg_grade >= 2.5 %}bg-warning
+                                    {% else %}bg-danger{% endif %}"
+                                    style="width: {{ subject.percentage }}%">
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card shadow">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">
+                        <i class="bi bi-bell"></i> Последние события
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div class="timeline">
+                        {% for event in recent_events %}
+                        <div class="timeline-item mb-3">
+                            <div class="d-flex">
+                                <div class="timeline-icon me-3">
+                                    <i class="bi
+                                        {% if event.type == 'grade' %}bi-star-fill text-warning
+                                        {% elif event.type == 'homework' %}bi-journal-text text-primary
+                                        {% elif event.type == 'attendance' %}bi-person-check text-success
+                                        {% else %}bi-info-circle text-info{% endif %}"></i>
+                                </div>
+                                <div>
+                                    <h6 class="mb-0">{{ event.title }}</h6>
+                                    <small class="text-muted">
+                                        {{ event.child }} • {{ event.date|date:"d.m.Y H:i" }}
+                                    </small>
+                                    {% if event.description %}
+                                    <p class="mb-0 mt-1 small">{{ event.description }}</p>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                        {% empty %}
+                        <div class="text-center text-muted py-3">
+                            <i class="bi bi-emoji-smile"></i>
+                            <p class="mb-0">Событий пока нет</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <!-- Нет детей -->
+    <div class="card shadow">
+        <div class="card-body empty-children">
+            <i class="bi bi-people fa-4x text-muted mb-3"></i>
+            <h3>Дети не найдены</h3>
+            <p class="text-muted mb-4">
+                Ваши дети еще не привязаны к вашему аккаунту.
+            </p>
+            <div class="d-flex gap-2">
+                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addChildModal">
+                    <i class="bi bi-person-plus"></i> Добавить ребенка
+                </button>
+                <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left"></i> На главную
+                </a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Модальное окно добавления ребенка -->
+<div class="modal fade" id="addChildModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Добавить ребенка</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form>
+                    <div class="mb-3">
+                        <label class="form-label">ФИО ребенка</label>
+                        <input type="text" class="form-control" placeholder="Иванов Иван Иванович">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Дата рождения</label>
+                        <input type="date" class="form-control">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Класс</label>
+                        <select class="form-select">
+                            <option value="">Выберите класс</option>
+                            <option value="1">1А</option>
+                            <option value="2">1Б</option>
+                            <option value="3">2А</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Логин ученика</label>
+                        <input type="text" class="form-control" placeholder="ivanov_student">
+                        <div class="form-text">Логин для входа в систему</div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                <button type="button" class="btn btn-primary">Добавить</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

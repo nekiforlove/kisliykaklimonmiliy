@@ -1,0 +1,128 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Дневник (отладка) - {{ student.user.get_full_name }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <h1 class="h3 mb-4 text-gray-800">📚 Дневник (отладка)</h1>
+
+    <!-- Отладочная информация -->
+    <div class="alert alert-info">
+        <h5>Отладочная информация:</h5>
+        <p>Ученик: {{ student.user.get_full_name }}</p>
+        <p>Класс: {{ student.student_class }}</p>
+        <p>Всего домашних заданий для класса: {{ total_homeworks }}</p>
+        <p>Дата сегодня: {{ today|date:"d.m.Y" }}</p>
+    </div>
+
+    <!-- Список всех домашних заданий для класса -->
+    <div class="card shadow mb-4">
+        <div class="card-header py-3">
+            <h6 class="m-0 font-weight-bold text-primary">
+                Все домашние задания для класса {{ student.student_class }}
+            </h6>
+        </div>
+        <div class="card-body">
+            {% if all_homeworks %}
+            <div class="table-responsive">
+                <table class="table table-bordered">
+                    <thead>
+                        <tr>
+                            <th>Предмет</th>
+                            <th>Задание</th>
+                            <th>Дата задания</th>
+                            <th>Срок сдачи</th>
+                            <th>Учитель</th>
+                            <th>Статус</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for homework in all_homeworks %}
+                        <tr>
+                            <td>{{ homework.lesson.subject.name }}</td>
+                            <td>{{ homework.description|truncatechars:50 }}</td>
+                            <td>{{ homework.date_assigned|date:"d.m.Y" }}</td>
+                            <td>
+                                {% if homework.date_due < today %}
+                                <span class="text-danger">{{ homework.date_due|date:"d.m.Y" }}</span>
+                                {% elif homework.date_due == today %}
+                                <span class="text-warning">{{ homework.date_due|date:"d.m.Y" }}</span>
+                                {% else %}
+                                {{ homework.date_due|date:"d.m.Y" }}
+                                {% endif %}
+                            </td>
+                            <td>{{ homework.teacher.user.get_full_name }}</td>
+                            <td>
+                                {% if homework.date_due < today %}
+                                <span class="badge bg-danger">Просрочено</span>
+                                {% elif homework.date_due == today %}
+                                <span class="badge bg-warning">Сегодня</span>
+                                {% else %}
+                                <span class="badge bg-success">Активно</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="text-center text-muted">Нет домашних заданий</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Дневник по дням -->
+    {% for day_name, day_data in week_schedule.items %}
+    <div class="card shadow mb-4">
+        <div class="card-header py-3">
+            <h6 class="m-0 font-weight-bold text-primary">
+                {{ day_name }} ({{ day_data.date|date:"d.m.Y" }})
+            </h6>
+        </div>
+        <div class="card-body">
+            {% if day_data.entries %}
+                {% for entry in day_data.entries %}
+                <div class="mb-4 p-3 border rounded">
+                    <h5>{{ entry.lesson.subject.name }}</h5>
+                    <p class="text-muted">
+                        Время: {{ entry.lesson.get_time_slot_display }}<br>
+                        Учитель: {{ entry.lesson.teacher.user.get_full_name }}
+                    </p>
+
+                    {% if entry.homeworks %}
+                    <div class="mt-3">
+                        <h6>Домашние задания:</h6>
+                        {% for homework in entry.homeworks %}
+                        <div class="alert alert-secondary mt-2">
+                            <p><strong>{{ homework.description }}</strong></p>
+                            <small>
+                                Срок: {{ homework.date_due|date:"d.m.Y" }} |
+                                Учитель: {{ homework.teacher.user.get_full_name }}
+                            </small>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <p class="text-muted">Нет домашних заданий</p>
+                    {% endif %}
+
+                    {% if entry.grade %}
+                    <div class="mt-3">
+                        <h6>Оценка:</h6>
+                        <span class="badge bg-success fs-5">{{ entry.grade.grade }}</span>
+                        {% if entry.grade.comment %}
+                        <p class="mt-1"><small>{{ entry.grade.comment }}</small></p>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            {% else %}
+            <p class="text-center text-muted">Нет уроков</p>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

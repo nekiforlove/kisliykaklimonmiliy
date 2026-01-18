@@ -1,0 +1,94 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Редактировать домашнее задание{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row justify-content-center">
+        <div class="col-xl-8 col-lg-10">
+            <div class="card shadow mb-4">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">
+                        <i class="bi bi-pencil"></i>
+                        Редактировать домашнее задание
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <form method="post">
+                        {% csrf_token %}
+
+                        <div class="mb-3">
+                            <label class="form-label">Урок</label>
+                            <input type="text" class="form-control" value="{{ homework.lesson }}" readonly>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Дата задания</label>
+                                <input type="text" class="form-control"
+                                       value="{{ homework.date_assigned|date:'d.m.Y' }}" readonly>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Класс</label>
+                                <input type="text" class="form-control"
+                                       value="{{ homework.lesson.student_class }}" readonly>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Сдать до *</label>
+                            {{ form.date_due }}
+                            {% if form.date_due.errors %}
+                            <div class="text-danger">{{ form.date_due.errors }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Задание *</label>
+                            {{ form.description }}
+                            {% if form.description.errors %}
+                            <div class="text-danger">{{ form.description.errors }}</div>
+                            {% endif %}
+                            <div class="form-text">Опишите домашнее задание подробно</div>
+                        </div>
+
+                        <div class="d-flex justify-content-between">
+                            <a href="{% url 'homework_management' %}" class="btn btn-secondary">
+                                <i class="bi bi-arrow-left"></i> Отмена
+                            </a>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-save"></i> Сохранить изменения
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Информация о задании -->
+            <div class="card shadow">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">
+                        <i class="bi bi-info-circle"></i> Информация о задании
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <p><strong>Предмет:</strong> {{ homework.lesson.subject.name }}</p>
+                            <p><strong>Учитель:</strong> {{ homework.teacher.user.get_full_name }}</p>
+                            <p><strong>Дата создания:</strong> {{ homework.created_at|date:"d.m.Y H:i" }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <p><strong>Класс:</strong> {{ homework.lesson.student_class }}</p>
+                            <p><strong>Учеников в классе:</strong> {{ homework.lesson.student_class.students.count }}</p>
+                            {% if homework.updated_at %}
+                            <p><strong>Последнее изменение:</strong> {{ homework.updated_at|date:"d.m.Y H:i" }}</p>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,591 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Главная - {{ user.get_full_name }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .welcome-card {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border-radius: 15px;
+        padding: 30px;
+        margin-bottom: 30px;
+    }
+
+    .quick-stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 15px;
+        margin-top: 20px;
+    }
+
+    .stat-item {
+        background: rgba(255, 255, 255, 0.1);
+        border-radius: 10px;
+        padding: 15px;
+        text-align: center;
+        backdrop-filter: blur(10px);
+    }
+
+    .stat-value {
+        font-size: 1.8em;
+        font-weight: bold;
+        margin-bottom: 5px;
+    }
+
+    .stat-label {
+        font-size: 0.9em;
+        opacity: 0.9;
+    }
+
+    .action-card {
+        border-radius: 10px;
+        padding: 20px;
+        margin-bottom: 20px;
+        height: 100%;
+        transition: all 0.3s;
+        border: none;
+        box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+    }
+
+    .action-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+    }
+
+    .action-card.student { border-left: 5px solid #4e73df; }
+    .action-card.teacher { border-left: 5px solid #1cc88a; }
+    .action-card.parent { border-left: 5px solid #f6c23e; }
+
+    .action-icon {
+        font-size: 2.5em;
+        margin-bottom: 15px;
+        opacity: 0.8;
+    }
+
+    .recent-activity {
+        max-height: 300px;
+        overflow-y: auto;
+    }
+
+    .activity-item {
+        padding: 10px 15px;
+        border-bottom: 1px solid #eee;
+        display: flex;
+        align-items: center;
+    }
+
+    .activity-item:last-child {
+        border-bottom: none;
+    }
+
+    .activity-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-right: 15px;
+        font-size: 1.2em;
+    }
+
+    .activity-icon.grade { background: #fff3cd; color: #856404; }
+    .activity-icon.homework { background: #d1ecf1; color: #0c5460; }
+    .activity-icon.attendance { background: #d4edda; color: #155724; }
+    .activity-icon.message { background: #e2e3e5; color: #383d41; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Приветственная карточка -->
+    <div class="welcome-card">
+        <div class="row align-items-center">
+            <div class="col-md-8">
+                <h1 class="h3 mb-2">Добро пожаловать, {{ user.get_full_name }}!</h1>
+                <p class="mb-0">
+                    <i class="bi bi-person-badge"></i> {{ user.get_role_display }}
+                    {% if user.role == 'student' and student %}
+                    <span class="mx-2">•</span>
+                    <i class="bi bi-mortarboard"></i> {{ student.student_class }}
+                    {% elif user.role == 'teacher' and teacher %}
+                    <span class="mx-2">•</span>
+                    <i class="bi bi-journal-text"></i> {{ teacher.subjects.count }} предметов
+                    {% elif user.role == 'parent' %}
+                    <span class="mx-2">•</span>
+                    <i class="bi bi-people"></i> {{ children_count }} детей
+                    {% endif %}
+                </p>
+            </div>
+            <div class="col-md-4 text-end">
+                <div class="current-date">
+                    <div class="h5 mb-0">{{ current_date|date:"l, d F Y" }}</div>
+                    <small>{% now "H:i" %}</small>
+                </div>
+            </div>
+        </div>
+
+        <!-- Быстрая статистика -->
+        <div class="quick-stats">
+            {% if user.role == 'student' %}
+            <div class="stat-item">
+                <div class="stat-value">{{ avg_grade|default:"-" }}</div>
+                <div class="stat-label">Средний балл</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value">{{ grades_count }}</div>
+                <div class="stat-label">Оценок</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value">{{ homework_count }}</div>
+                <div class="stat-label">Домашних заданий</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value">{{ attendance }}%</div>
+                <div class="stat-label">Посещаемость</div>
+            </div>
+
+            {% elif user.role == 'teacher' %}
+            <div class="stat-item">
+                <div class="stat-value">{{ classes_count }}</div>
+                <div class="stat-label">Классов</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value">{{ students_count }}</div>
+                <div class="stat-label">Учеников</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value">{{ lessons_today }}</div>
+                <div class="stat-label">Уроков сегодня</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value">{{ homework_to_check }}</div>
+                <div class="stat-label">ДЗ на проверку</div>
+            </div>
+
+            {% elif user.role == 'parent' %}
+            <div class="stat-item">
+                <div class="stat-value">{{ children_count }}</div>
+                <div class="stat-label">Детей</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value">{{ new_grades }}</div>
+                <div class="stat-label">Новых оценок</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value">{{ homework_due }}</div>
+                <div class="stat-label">ДЗ к сдаче</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value">{{ messages_count }}</div>
+                <div class="stat-label">Сообщений</div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Основной контент -->
+        <div class="col-lg-8">
+            {% if user.role == 'student' %}
+            <!-- Дашборд ученика -->
+            <div class="row">
+                <div class="col-md-6 mb-4">
+                    <div class="card action-card student">
+                        <div class="card-body text-center">
+                            <div class="action-icon text-primary">
+                                <i class="bi bi-journal"></i>
+                            </div>
+                            <h5 class="card-title">Электронный дневник</h5>
+                            <p class="card-text">Просмотр оценок и домашних заданий</p>
+                            <a href="{% url 'student_diary' %}" class="btn btn-primary">
+                                <i class="bi bi-arrow-right"></i> Открыть дневник
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6 mb-4">
+                    <div class="card action-card student">
+                        <div class="card-body text-center">
+                            <div class="action-icon text-success">
+                                <i class="bi bi-calendar-week"></i>
+                            </div>
+                            <h5 class="card-title">Расписание</h5>
+                            <p class="card-text">Расписание уроков на неделю</p>
+                            <a href="{% url 'student_schedule' %}" class="btn btn-success">
+                                <i class="bi bi-arrow-right"></i> Посмотреть
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6 mb-4">
+                    <div class="card action-card student">
+                        <div class="card-body text-center">
+                            <div class="action-icon text-info">
+                                <i class="bi bi-graph-up"></i>
+                            </div>
+                            <h5 class="card-title">Успеваемость</h5>
+                            <p class="card-text">Статистика и графики успеваемости</p>
+                            <a href="{% url 'student_grades' %}" class="btn btn-info">
+                                <i class="bi bi-arrow-right"></i> Аналитика
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6 mb-4">
+                    <div class="card action-card student">
+                        <div class="card-body text-center">
+                            <div class="action-icon text-warning">
+                                <i class="bi bi-book"></i>
+                            </div>
+                            <h5 class="card-title">Учебные материалы</h5>
+                            <p class="card-text">Доступ к учебникам и материалам</p>
+                            <button class="btn btn-warning">
+                                <i class="bi bi-arrow-right"></i> Перейти
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {% elif user.role == 'teacher' %}
+            <!-- Дашборд учителя -->
+            <div class="row">
+                <div class="col-md-6 mb-4">
+                    <div class="card action-card teacher">
+                        <div class="card-body text-center">
+                            <div class="action-icon text-primary">
+                                <i class="bi bi-journal-check"></i>
+                            </div>
+                            <h5 class="card-title">Журнал оценок</h5>
+                            <p class="card-text">Выставление и редактирование оценок</p>
+                            <a href="{% url 'teacher_gradebook' %}" class="btn btn-primary">
+                                <i class="bi bi-arrow-right"></i> Открыть журнал
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6 mb-4">
+                    <div class="card action-card teacher">
+                        <div class="card-body text-center">
+                            <div class="action-icon text-success">
+                                <i class="bi bi-journal-text"></i>
+                            </div>
+                            <h5 class="card-title">Домашние задания</h5>
+                            <p class="card-text">Добавление и проверка заданий</p>
+                            <a href="{% url 'homework_management' %}" class="btn btn-success">
+                                <i class="bi bi-arrow-right"></i> Управление
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6 mb-4">
+                    <div class="card action-card teacher">
+                        <div class="card-body text-center">
+                            <div class="action-icon text-info">
+                                <i class="bi bi-calendar-week"></i>
+                            </div>
+                            <h5 class="card-title">Расписание</h5>
+                            <p class="card-text">Ваше расписание уроков</p>
+                            <a href="{% url 'teacher_schedule' %}" class="btn btn-info">
+                                <i class="bi bi-arrow-right"></i> Посмотреть
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6 mb-4">
+                    <div class="card action-card teacher">
+                        <div class="card-body text-center">
+                            <div class="action-icon text-warning">
+                                <i class="bi bi-people"></i>
+                            </div>
+                            <h5 class="card-title">Мои классы</h5>
+                            <p class="card-text">Список классов и учеников</p>
+                            <a href="#" class="btn btn-warning">
+                                <i class="bi bi-arrow-right"></i> Перейти
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {% elif user.role == 'parent' %}
+            <!-- Дашборд родителя -->
+            <div class="row">
+                <div class="col-md-6 mb-4">
+                    <div class="card action-card parent">
+                        <div class="card-body text-center">
+                            <div class="action-icon text-primary">
+                                <i class="bi bi-people"></i>
+                            </div>
+                            <h5 class="card-title">Мои дети</h5>
+                            <p class="card-text">Просмотр информации о детях</p>
+                            <a href="{% url 'parent_children' %}" class="btn btn-primary">
+                                <i class="bi bi-arrow-right"></i> Посмотреть
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6 mb-4">
+                    <div class="card action-card parent">
+                        <div class="card-body text-center">
+                            <div class="action-icon text-success">
+                                <i class="bi bi-star"></i>
+                            </div>
+                            <h5 class="card-title">Успеваемость детей</h5>
+                            <p class="card-text">Оценки и успеваемость детей</p>
+                            <a href="{% url 'parent_children' %}" class="btn btn-success">
+                                <i class="bi bi-arrow-right"></i> Проверить
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Убрана карточка "Расписание" для родителя -->
+
+                <div class="col-md-6 mb-4">
+                    <div class="card action-card parent">
+                        <div class="card-body text-center">
+                            <div class="action-icon text-warning">
+                                <i class="bi bi-chat"></i>
+                            </div>
+                            <h5 class="card-title">Сообщения учителям</h5>
+                            <p class="card-text">Общение с учителями</p>
+                            <button class="btn btn-warning">
+                                <i class="bi bi-arrow-right"></i> Перейти
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6 mb-4">
+                    <div class="card action-card parent">
+                        <div class="card-body text-center">
+                            <div class="action-icon text-info">
+                                <i class="bi bi-bell"></i>
+                            </div>
+                            <h5 class="card-title">Уведомления</h5>
+                            <p class="card-text">Важные уведомления от школы</p>
+                            <button class="btn btn-info">
+                                <i class="bi bi-arrow-right"></i> Просмотреть
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Боковая панель с активностью -->
+        <div class="col-lg-4">
+            <div class="card shadow mb-4">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">
+                        <i class="bi bi-clock-history"></i> Последняя активность
+                    </h6>
+                </div>
+                <div class="card-body recent-activity">
+                    {% if recent_activities %}
+                        {% for activity in recent_activities %}
+                        <div class="activity-item">
+                            <div class="activity-icon {{ activity.type }}">
+                                <i class="bi
+                                    {% if activity.type == 'grade' %}bi-star
+                                    {% elif activity.type == 'homework' %}bi-journal-text
+                                    {% elif activity.type == 'attendance' %}bi-person-check
+                                    {% else %}bi-info-circle{% endif %}"></i>
+                            </div>
+                            <div>
+                                <div class="fw-bold">{{ activity.title }}</div>
+                                <small class="text-muted">{{ activity.time }}</small>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                    <div class="text-center text-muted py-4">
+                        <i class="bi bi-emoji-smile fa-2x"></i>
+                        <p class="mb-0 mt-2">Активности пока нет</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Дополнительная информация -->
+            <div class="card shadow mb-4">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">
+                        <i class="bi bi-info-circle"></i> Быстрый доступ
+                    </h6>
+                </div>
+                <div class="card-body">
+                    {% if user.role == 'student' %}
+                    <div class="list-group list-group-flush">
+                        <a href="{% url 'student_diary' %}" class="list-group-item list-group-item-action">
+                            <i class="bi bi-journal-text me-2"></i> Дневник
+                        </a>
+                        <a href="{% url 'student_grades' %}" class="list-group-item list-group-item-action">
+                            <i class="bi bi-star me-2"></i> Оценки
+                        </a>
+                        <a href="{% url 'student_schedule' %}" class="list-group-item list-group-item-action">
+                            <i class="bi bi-calendar-week me-2"></i> Расписание
+                        </a>
+                    </div>
+                    {% elif user.role == 'teacher' %}
+                    <div class="list-group list-group-flush">
+                        <a href="{% url 'teacher_gradebook' %}" class="list-group-item list-group-item-action">
+                            <i class="bi bi-journal-check me-2"></i> Журнал оценок
+                        </a>
+                        <a href="{% url 'homework_management' %}" class="list-group-item list-group-item-action">
+                            <i class="bi bi-journal-text me-2"></i> Домашние задания
+                        </a>
+                        <a href="{% url 'teacher_schedule' %}" class="list-group-item list-group-item-action">
+                            <i class="bi bi-calendar-week me-2"></i> Расписание
+                        </a>
+                    </div>
+                    {% elif user.role == 'parent' %}
+                    <div class="list-group list-group-flush">
+                        <a href="{% url 'parent_children' %}" class="list-group-item list-group-item-action">
+                            <i class="bi bi-people me-2"></i> Мои дети
+                        </a>
+                        {% for child in children|slice:":3" %}
+                        <a href="{% url 'parent_child_detail' child.id %}" class="list-group-item list-group-item-action">
+                            <i class="bi bi-person me-2"></i> {{ child.user.first_name }}
+                        </a>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Сегодняшние события -->
+    <div class="card shadow mt-4">
+        <div class="card-header py-3 d-flex justify-content-between align-items-center">
+            <h6 class="m-0 font-weight-bold text-primary">
+                <i class="bi bi-calendar-check"></i> Сегодня
+            </h6>
+            <span class="badge bg-primary">{{ today|date:"d.m.Y" }}</span>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                {% if user.role == 'student' %}
+                <div class="col-md-4">
+                    <div class="text-center">
+                        <div class="h4 text-primary mb-2">{{ today_lessons_count }}</div>
+                        <div class="text-muted">Уроков сегодня</div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="text-center">
+                        <div class="h4 text-success mb-2">{{ homework_today }}</div>
+                        <div class="text-muted">Домашних заданий</div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="text-center">
+                        <div class="h4 text-info mb-2">{{ next_lesson_time }}</div>
+                        <div class="text-muted">Следующий урок</div>
+                    </div>
+                </div>
+
+                {% elif user.role == 'teacher' %}
+                <div class="col-md-3">
+                    <div class="text-center">
+                        <div class="h4 text-primary mb-2">{{ lessons_today }}</div>
+                        <div class="text-muted">Уроков</div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="text-center">
+                        <div class="h4 text-success mb-2">{{ homework_to_check }}</div>
+                        <div class="text-muted">ДЗ на проверку</div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="text-center">
+                        <div class="h4 text-info mb-2">{{ grades_to_add }}</div>
+                        <div class="text-muted">Оценок к добавлению</div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="text-center">
+                        <div class="h4 text-warning mb-2">{{ meetings_today }}</div>
+                        <div class="text-muted">Встречи</div>
+                    </div>
+                </div>
+
+                {% elif user.role == 'parent' %}
+                <div class="col-md-4">
+                    <div class="text-center">
+                        <div class="h4 text-primary mb-2">{{ children_at_school }}</div>
+                        <div class="text-muted">Детей в школе</div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="text-center">
+                        <div class="h4 text-success mb-2">{{ new_grades_today }}</div>
+                        <div class="text-muted">Новых оценок</div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="text-center">
+                        <div class="h4 text-info mb-2">{{ homework_due_today }}</div>
+                        <div class="text-muted">ДЗ на сегодня</div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Обновление времени
+        function updateTime() {
+            const now = new Date();
+            const timeString = now.toLocaleTimeString('ru-RU', {
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+            document.querySelector('.current-date small').textContent = timeString;
+        }
+
+        // Обновляем время каждую минуту
+        updateTime();
+        setInterval(updateTime, 60000);
+
+        // Анимация карточек действий
+        document.querySelectorAll('.action-card').forEach(card => {
+            card.addEventListener('mouseenter', function() {
+                this.style.transform = 'translateY(-5px)';
+            });
+
+            card.addEventListener('mouseleave', function() {
+                this.style.transform = 'translateY(0)';
+            });
+        });
+
+        // Переключение активных элементов в боковой панели
+        document.querySelectorAll('.list-group-item-action').forEach(item => {
+            item.addEventListener('click', function() {
+                document.querySelectorAll('.list-group-item-action').forEach(i => {
+                    i.classList.remove('active');
+                });
+                this.classList.add('active');
+            });
+        });
+    });
+</script>
+{% endblock %}

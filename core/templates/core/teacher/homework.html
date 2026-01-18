@@ -1,0 +1,366 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Домашние задания - {{ teacher.user.get_full_name }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .homework-card {
+        border-left: 4px solid #4e73df;
+        border-radius: 8px;
+        margin-bottom: 15px;
+        transition: all 0.3s;
+    }
+
+    .homework-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    }
+
+    .homework-due {
+        border-left-color: #e74a3b !important;
+    }
+
+    .homework-due-today {
+        border-left-color: #f6c23e !important;
+    }
+
+    .homework-completed {
+        border-left-color: #1cc88a !important;
+        opacity: 0.8;
+    }
+
+    .badge-due {
+        background: linear-gradient(135deg, #e74a3b 0%, #fd7e14 100%);
+        color: white;
+    }
+
+    .badge-today {
+        background: linear-gradient(135deg, #f6c23e 0%, #fd7e14 100%);
+        color: white;
+    }
+
+    .lesson-selector {
+        cursor: pointer;
+        padding: 10px;
+        border-radius: 5px;
+        transition: all 0.2s;
+    }
+
+    .lesson-selector:hover {
+        background-color: #f8f9fc;
+    }
+
+    .lesson-selector.active {
+        background-color: #e3f2fd;
+        border-left: 3px solid #4e73df;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Заголовок -->
+    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+        <h1 class="h3 mb-0 text-gray-800">📚 Домашние задания</h1>
+        <div class="d-flex align-items-center">
+            <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addHomeworkModal">
+                <i class="bi bi-plus-circle"></i> Добавить задание
+            </button>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Боковая панель с уроками -->
+        <div class="col-lg-3 mb-4">
+            <div class="card shadow">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">
+                        <i class="bi bi-calendar-week"></i> Мои уроки
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div class="list-group list-group-flush">
+                        <a href="{% url 'homework_management' %}"
+                           class="list-group-item list-group-item-action {% if not selected_lesson %}active{% endif %}">
+                            <i class="bi bi-list"></i> Все домашние задания
+                            <span class="badge bg-primary float-end">{{ homeworks.count }}</span>
+                        </a>
+
+                        {% for lesson_item in lessons %}
+                        <a href="{% url 'homework_management' %}?lesson={{ lesson_item.id }}"
+                           class="list-group-item list-group-item-action {% if selected_lesson.id == lesson_item.id %}active{% endif %}">
+                            <div>
+                                <strong>{{ lesson_item.subject.name }}</strong>
+                                <div class="small text-muted">
+                                    {{ lesson_item.student_class }} |
+                                    {{ lesson_item.get_day_display }} {{ lesson_item.get_time_slot_display }}
+                                </div>
+                            </div>
+                            {% with count=lesson_item.homeworks.count %}
+                            {% if count > 0 %}
+                            <span class="badge bg-primary float-end">{{ count }}</span>
+                            {% endif %}
+                            {% endwith %}
+                        </a>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Статистика -->
+            <div class="card shadow mt-4">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">
+                        <i class="bi bi-graph-up"></i> Статистика
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <div class="small text-muted">Всего заданий</div>
+                        <div class="h4">{{ homeworks.count }}</div>
+                    </div>
+                    <div class="mb-3">
+                        <div class="small text-muted">На этой неделе</div>
+                        <div class="h4">{{ homeworks_this_week }}</div>
+                    </div>
+                    <div>
+                        <div class="small text-muted">Просрочено</div>
+                        <div class="h4 text-danger">{{ overdue_count }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Основной контент -->
+        <div class="col-lg-9">
+            <!-- Фильтры -->
+            <div class="card shadow mb-4">
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <select class="form-select" id="filterStatus">
+                                <option value="all">Все задания</option>
+                                <option value="active">Активные</option>
+                                <option value="due">Просроченные</option>
+                                <option value="today">На сегодня</option>
+                                <option value="future">Будущие</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <input type="date" class="form-control" id="filterDate" value="{% now 'Y-m-d' %}">
+                        </div>
+                        <div class="col-md-4">
+                            <input type="text" class="form-control" placeholder="Поиск по описанию..." id="searchHomework">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Список домашних заданий -->
+            <div class="row">
+                {% if homeworks %}
+                    {% for homework in homeworks %}
+                    <div class="col-md-6 mb-4">
+                        <div class="card homework-card
+                            {% if homework.is_overdue %}homework-due
+                            {% elif homework.is_due_today %}homework-due-today
+                            {% elif homework.is_completed %}homework-completed{% endif %}">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between align-items-start mb-2">
+                                    <div>
+                                        <h5 class="card-title mb-1">{{ homework.lesson.subject.name }}</h5>
+                                        <p class="card-text text-muted small mb-2">
+                                            {{ homework.lesson.student_class }} |
+                                            {{ homework.lesson.get_day_display }} {{ homework.lesson.get_time_slot_display }}
+                                        </p>
+                                    </div>
+                                    <div>
+                                        {% if homework.is_overdue %}
+                                        <span class="badge badge-due">Просрочено</span>
+                                        {% elif homework.is_due_today %}
+                                        <span class="badge badge-today">На сегодня</span>
+                                        {% endif %}
+                                    </div>
+                                </div>
+
+                                <p class="card-text">{{ homework.description|truncatechars:150 }}</p>
+
+                                <div class="d-flex justify-content-between align-items-center mt-3">
+                                    <div>
+                                        <small class="text-muted">
+                                            <i class="bi bi-calendar-plus"></i> Задано: {{ homework.date_assigned|date:"d.m.Y" }}
+                                        </small>
+                                        <br>
+                                        <small class="text-muted">
+                                            <i class="bi bi-calendar-check"></i> Сдать до: {{ homework.date_due|date:"d.m.Y" }}
+                                        </small>
+                                    </div>
+                                    <div class="btn-group btn-group-sm">
+                                        <a href="{% url 'edit_homework' homework.id %}"
+                                           class="btn btn-outline-primary" title="Редактировать">
+                                            <i class="bi bi-pencil"></i>
+                                        </a>
+                                        <a href="{% url 'delete_homework' homework.id %}"
+                                           class="btn btn-outline-danger" title="Удалить">
+                                            <i class="bi bi-trash"></i>
+                                        </a>
+                                    </div>
+                                </div>
+
+                                {% if homework.students_completed %}
+                                <div class="mt-2">
+                                    <small class="text-success">
+                                        <i class="bi bi-check-circle"></i>
+                                        Выполнили: {{ homework.students_completed }} из {{ homework.total_students }} учеников
+                                    </small>
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                <div class="col-12">
+                    <div class="card shadow">
+                        <div class="card-body text-center py-5">
+                            <i class="bi bi-journal-x fa-3x text-muted mb-3"></i>
+                            <h5>Домашних заданий нет</h5>
+                            <p class="text-muted">
+                                {% if selected_lesson %}
+                                Для урока "{{ selected_lesson.subject.name }}" еще не задано домашних заданий.
+                                {% else %}
+                                У вас пока нет домашних заданий. Добавьте первое задание!
+                                {% endif %}
+                            </p>
+                            <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addHomeworkModal">
+                                <i class="bi bi-plus-circle"></i> Добавить задание
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно добавления задания -->
+<div class="modal fade" id="addHomeworkModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Добавить домашнее задание</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form method="post" id="homeworkForm">
+                    {% csrf_token %}
+
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Урок *</label>
+                            {{ form.lesson }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Класс</label>
+                            <input type="text" class="form-control" id="classDisplay" readonly>
+                        </div>
+                    </div>
+
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Дата задания *</label>
+                            {{ form.date_assigned }}
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Сдать до *</label>
+                            {{ form.date_due }}
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Задание *</label>
+                        {{ form.description }}
+                        <div class="form-text">Опишите домашнее задание подробно</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Прикрепленные файлы (если есть)</label>
+                        <input type="file" class="form-control" multiple>
+                        <div class="form-text">Можно прикрепить файлы с материалами</div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                <button type="submit" form="homeworkForm" class="btn btn-primary">Добавить задание</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Обновление отображения класса при выборе урока
+        const lessonSelect = document.getElementById('id_lesson');
+        const classDisplay = document.getElementById('classDisplay');
+
+        // Предзаполняем даты
+        const today = new Date().toISOString().split('T')[0];
+        const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+
+        document.getElementById('id_date_assigned').value = today;
+        document.getElementById('id_date_due').value = tomorrow;
+
+        if (lessonSelect) {
+            lessonSelect.addEventListener('change', function() {
+                const selectedOption = this.options[this.selectedIndex];
+                if (selectedOption.text) {
+                    // Извлекаем название класса из текста опции
+                    const match = selectedOption.text.match(/\(([^)]+)\)/);
+                    if (match) {
+                        classDisplay.value = match[1];
+                    }
+                }
+            });
+
+            // Триггерим событие change для начальной установки
+            lessonSelect.dispatchEvent(new Event('change'));
+        }
+
+        // Фильтрация заданий
+        const filterStatus = document.getElementById('filterStatus');
+        const filterDate = document.getElementById('filterDate');
+        const searchInput = document.getElementById('searchHomework');
+        const homeworkCards = document.querySelectorAll('.homework-card');
+
+        function filterHomeworks() {
+            const status = filterStatus.value;
+            const date = filterDate.value;
+            const search = searchInput.value.toLowerCase();
+
+            homeworkCards.forEach(card => {
+                let show = true;
+
+                // Фильтр по статусу
+                if (status === 'due' && !card.classList.contains('homework-due')) show = false;
+                if (status === 'today' && !card.classList.contains('homework-due-today')) show = false;
+
+                // Фильтр по поиску
+                if (search) {
+                    const text = card.textContent.toLowerCase();
+                    if (!text.includes(search)) show = false;
+                }
+
+                card.style.display = show ? 'block' : 'none';
+            });
+        }
+
+        if (filterStatus) filterStatus.addEventListener('change', filterHomeworks);
+        if (filterDate) filterDate.addEventListener('change', filterHomeworks);
+        if (searchInput) searchInput.addEventListener('input', filterHomeworks);
+    });
+</script>
+{% endblock %}

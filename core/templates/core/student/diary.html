@@ -1,0 +1,446 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Электронный дневник - {{ student.user.get_full_name }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .diary-container {
+        background: white;
+        border-radius: 15px;
+        padding: 25px;
+        box-shadow: 0 5px 20px rgba(0,0,0,0.08);
+    }
+
+    .day-header {
+        background: linear-gradient(135deg, #4e73df 0%, #224abe 100%);
+        color: white;
+        padding: 15px;
+        border-radius: 10px;
+        margin-bottom: 20px;
+        text-align: center;
+    }
+
+    .today-header {
+        background: linear-gradient(135deg, #1cc88a 0%, #13855c 100%);
+        border: 3px solid #1cc88a;
+    }
+
+    .lesson-card {
+        border: 1px solid #e3e6f0;
+        border-radius: 8px;
+        padding: 15px;
+        margin-bottom: 15px;
+        transition: all 0.3s;
+    }
+
+    .lesson-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    }
+
+    .lesson-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 10px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid #e3e6f0;
+    }
+
+    .lesson-time {
+        background: #4e73df;
+        color: white;
+        padding: 5px 10px;
+        border-radius: 5px;
+        font-size: 0.9em;
+    }
+
+    .subject-name {
+        font-weight: bold;
+        color: #2e59d9;
+        margin: 0;
+    }
+
+    .homework-box {
+        background: #f8f9fc;
+        border-left: 4px solid #36b9cc;
+        padding: 10px;
+        margin-top: 10px;
+        border-radius: 5px;
+    }
+
+    .grade-box {
+        background: #fff3cd;
+        border-left: 4px solid #f6c23e;
+        padding: 10px;
+        margin-top: 10px;
+        border-radius: 5px;
+    }
+
+    .no-data {
+        text-align: center;
+        color: #858796;
+        padding: 40px 0;
+        font-style: italic;
+    }
+
+    .homework-status {
+        font-size: 0.8em;
+        padding: 3px 8px;
+        border-radius: 4px;
+    }
+
+    .status-due {
+        background: #f8d7da;
+        color: #721c24;
+    }
+
+    .status-completed {
+        background: #d1ecf1;
+        color: #0c5460;
+    }
+
+    .status-pending {
+        background: #fff3cd;
+        color: #856404;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Заголовок -->
+    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+        <h1 class="h3 mb-0 text-gray-800">
+            📚 Электронный дневник
+            <small class="text-muted">{{ student.user.get_full_name }}</small>
+        </h1>
+        <div class="d-flex align-items-center">
+            <span class="badge bg-primary fs-6 me-3">
+                Неделя {{ week_dates.0|date:"d.m" }} - {{ week_dates.4|date:"d.m.Y" }}
+            </span>
+            <button class="btn btn-outline-primary" onclick="window.print()">
+                <i class="bi bi-printer"></i> Распечатать
+            </button>
+        </div>
+    </div>
+
+    <!-- Статистика -->
+    <div class="row mb-4">
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-primary shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
+                                Домашних заданий
+                            </div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">
+                                {{ total_homeworks }}
+                            </div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="bi bi-journal-text fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-success shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
+                                Просроченных
+                            </div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800" id="expired-count">
+                                <!-- Будет заполнено через JavaScript -->
+                            </div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="bi bi-exclamation-triangle fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-info shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
+                                Сдать сегодня
+                            </div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800" id="due-today-count">
+                                <!-- Будет заполнено через JavaScript -->
+                            </div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="bi bi-calendar-check fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-warning shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
+                                На этой неделе
+                            </div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">
+                                {{ homeworks_due_this_week|length }}
+                            </div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="bi bi-calendar-week fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Дневник по дням -->
+    <div class="diary-container">
+        {% for day_name, day_data in week_schedule.items %}
+        <div class="day-section mb-5">
+            <div class="day-header {% if day_data.date == today %}today-header{% endif %}">
+                <h4 class="mb-1">{{ day_name }}</h4>
+                <h5 class="mb-0">{{ day_data.date|date:"d.m.Y" }}</h5>
+                {% if day_data.date == today %}
+                <span class="badge bg-light text-dark mt-2">Сегодня</span>
+                {% endif %}
+            </div>
+
+            {% if day_data.entries %}
+                {% for entry in day_data.entries %}
+                <div class="lesson-card">
+                    <div class="lesson-header">
+                        <div>
+                            <span class="lesson-time">{{ entry.lesson.get_time_slot_display }}</span>
+                        </div>
+                        <div>
+                            <span class="badge bg-secondary">{{ entry.lesson.room|default:"Каб." }}</span>
+                        </div>
+                    </div>
+
+                    <h5 class="subject-name mb-3">
+                        <i class="bi
+                            {% if entry.lesson.subject.name == 'Математика' %}bi-calculator
+                            {% elif entry.lesson.subject.name == 'Русский язык' %}bi-fonts
+                            {% elif entry.lesson.subject.name == 'Чтение' %}bi-book
+                            {% elif entry.lesson.subject.name == 'Физкультура' %}bi-heart-pulse
+                            {% else %}bi-journal-text{% endif %} me-2"></i>
+                        {{ entry.lesson.subject.name }}
+                    </h5>
+
+                    <div class="text-muted mb-3">
+                        <i class="bi bi-person"></i>
+                        {{ entry.lesson.teacher.user.get_full_name|default:"Учитель" }}
+                    </div>
+
+                    {% if entry.homework %}
+                    <div class="homework-box">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <h6 class="mb-0"><i class="bi bi-journal-text"></i> Домашнее задание</h6>
+                            <span class="homework-status status-pending">
+                                {% if entry.homework.date_due < today %}
+                                Просрочено
+                                {% elif entry.homework.date_due == today %}
+                                Сдать сегодня
+                                {% else %}
+                                Сдать до {{ entry.homework.date_due|date:"d.m.Y" }}
+                                {% endif %}
+                            </span>
+                        </div>
+                        <p class="mb-2">{{ entry.homework.description }}</p>
+                        <small class="text-muted">
+                            <i class="bi bi-calendar-plus"></i> Задано: {{ entry.homework.date_assigned|date:"d.m.Y" }}
+                            <span class="mx-2">•</span>
+                            <i class="bi bi-person"></i> Учитель: {{ entry.homework.teacher.user.get_full_name }}
+                        </small>
+                    </div>
+                    {% endif %}
+
+                    {% if entry.grade %}
+                    <div class="grade-box">
+                        <h6 class="mb-2"><i class="bi bi-star"></i> Оценка</h6>
+                        <div class="d-flex align-items-center">
+                            <span class="badge bg-success fs-5 me-3">
+                                {{ entry.grade.grade }}
+                            </span>
+                            <div>
+                                <div class="fw-bold">{{ entry.grade.get_grade_display }}</div>
+                                {% if entry.grade.comment %}
+                                <small class="text-muted">{{ entry.grade.comment }}</small>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <small class="text-muted d-block mt-2">
+                            <i class="bi bi-calendar"></i> {{ entry.grade.date|date:"d.m.Y" }}
+                        </small>
+                    </div>
+                    {% endif %}
+
+                    {% if not entry.homework and not entry.grade %}
+                    <div class="no-data py-3">
+                        <i class="bi bi-emoji-smile fa-2x"></i>
+                        <p class="mb-0 mt-2">Нет домашнего задания и оценок</p>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            {% else %}
+            <div class="no-data">
+                <i class="bi bi-emoji-smile fa-3x"></i>
+                <h5 class="mt-3">Уроков нет</h5>
+                <p>Выходной день</p>
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Предстоящие домашние задания -->
+    {% if homeworks_due_this_week %}
+    <div class="card shadow mt-4">
+        <div class="card-header py-3">
+            <h6 class="m-0 font-weight-bold text-primary">
+                <i class="bi bi-list-check"></i> Все домашние задания на неделю
+            </h6>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Предмет</th>
+                            <th>Задание</th>
+                            <th>Срок сдачи</th>
+                            <th>Учитель</th>
+                            <th>Статус</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for homework in homeworks_due_this_week %}
+                        <tr>
+                            <td>
+                                <i class="bi
+                                    {% if homework.lesson.subject.name == 'Математика' %}bi-calculator
+                                    {% elif homework.lesson.subject.name == 'Русский язык' %}bi-fonts
+                                    {% elif homework.lesson.subject.name == 'Чтение' %}bi-book
+                                    {% elif homework.lesson.subject.name == 'Физкультура' %}bi-heart-pulse
+                                    {% else %}bi-journal-text{% endif %} me-2"></i>
+                                {{ homework.lesson.subject.name }}
+                            </td>
+                            <td>{{ homework.description|truncatechars:100 }}</td>
+                            <td>
+                                {% if homework.date_due < today %}
+                                <span class="text-danger">{{ homework.date_due|date:"d.m.Y" }}</span>
+                                {% elif homework.date_due == today %}
+                                <span class="text-warning fw-bold">{{ homework.date_due|date:"d.m.Y" }}</span>
+                                {% else %}
+                                {{ homework.date_due|date:"d.m.Y" }}
+                                {% endif %}
+                            </td>
+                            <td>{{ homework.teacher.user.get_full_name }}</td>
+                            <td>
+                                {% if homework.date_due < today %}
+                                <span class="badge bg-danger">Просрочено</span>
+                                {% elif homework.date_due == today %}
+                                <span class="badge bg-warning">Сдать сегодня</span>
+                                {% else %}
+                                <span class="badge bg-info">Активно</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Подсчет просроченных и сегодняшних заданий
+        function calculateHomeworkStats() {
+            const today = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
+            let expiredCount = 0;
+            let dueTodayCount = 0;
+
+            // Считаем из таблицы
+            document.querySelectorAll('tbody tr').forEach(row => {
+                const statusBadge = row.querySelector('.badge');
+                if (statusBadge) {
+                    if (statusBadge.classList.contains('bg-danger')) {
+                        expiredCount++;
+                    } else if (statusBadge.classList.contains('bg-warning')) {
+                        dueTodayCount++;
+                    }
+                }
+            });
+
+            // Обновляем счетчики
+            document.getElementById('expired-count').textContent = expiredCount;
+            document.getElementById('due-today-count').textContent = dueTodayCount;
+        }
+
+        calculateHomeworkStats();
+
+        // Показываем/скрываем подробности домашнего задания
+        document.querySelectorAll('.homework-box').forEach(box => {
+            const description = box.querySelector('p');
+            if (description && description.textContent.length > 200) {
+                const shortText = description.textContent.substring(0, 200) + '...';
+                const fullText = description.textContent;
+
+                description.textContent = shortText;
+
+                const toggleBtn = document.createElement('button');
+                toggleBtn.className = 'btn btn-link btn-sm p-0 mt-2';
+                toggleBtn.innerHTML = '<i class="bi bi-chevron-down"></i> Показать больше';
+                toggleBtn.type = 'button';
+
+                toggleBtn.addEventListener('click', function() {
+                    if (description.textContent === shortText) {
+                        description.textContent = fullText;
+                        this.innerHTML = '<i class="bi bi-chevron-up"></i> Показать меньше';
+                    } else {
+                        description.textContent = shortText;
+                        this.innerHTML = '<i class="bi bi-chevron-down"></i> Показать больше';
+                    }
+                });
+
+                box.appendChild(toggleBtn);
+            }
+        });
+
+        // Прокрутка к сегодняшнему дню
+        const todayHeader = document.querySelector('.today-header');
+        if (todayHeader) {
+            todayHeader.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        // Подсветка просроченных заданий
+        document.querySelectorAll('.homework-status.status-pending').forEach(status => {
+            if (status.textContent.includes('Просрочено')) {
+                status.classList.remove('status-pending');
+                status.classList.add('status-due');
+            }
+        });
+    });
+</script>
+{% endblock %}

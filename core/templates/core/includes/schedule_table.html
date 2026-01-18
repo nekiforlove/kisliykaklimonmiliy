@@ -1,0 +1,200 @@
+{% load static %}
+
+<div class="schedule-container">
+    <div class="table-responsive">
+        <table class="table table-bordered table-hover schedule-table">
+            <thead class="thead-dark">
+                <tr>
+                    <th style="width: 10%">Время</th>
+                    <th style="width: 18%">Понедельник</th>
+                    <th style="width: 18%">Вторник</th>
+                    <th style="width: 18%">Среда</th>
+                    <th style="width: 18%">Четверг</th>
+                    <th style="width: 18%">Пятница</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for time_slot in time_slots %}
+                <tr>
+                    <td class="time-cell">
+                        <strong>{{ time_slot.time }}</strong>
+                    </td>
+
+                    {% for day in days %}
+                    <td class="lesson-cell
+                        {% if schedule|get_item:day|get_item:time_slot.number|is_current_lesson:day:time_slot.number %}current-lesson{% endif %}">
+                        {% with lesson=schedule|get_item:day|get_item:time_slot.number %}
+                            {% if lesson %}
+                            <div class="lesson-content"
+                                 data-bs-toggle="tooltip"
+                                 data-bs-placement="top"
+                                 title="{{ lesson.subject.name }} - {{ lesson.teacher.user.get_full_name|default:'Учитель' }}">
+
+                                <div class="lesson-header">
+                                    <div class="subject-name">{{ lesson.subject.name }}</div>
+                                    <div class="teacher-name small">
+                                        {{ lesson.teacher.user.get_full_name|default:'Учитель'|truncatechars:15 }}
+                                    </div>
+                                </div>
+
+                                <div class="lesson-footer">
+                                    <span class="badge bg-secondary">
+                                        <i class="bi bi-geo-alt"></i> {{ lesson.room }}
+                                    </span>
+
+                                    {% if user.role == 'student' or user.role == 'parent' %}
+                                        {% if lesson.has_homework %}
+                                        <span class="badge bg-warning ms-1">
+                                            <i class="bi bi-journal-text"></i>
+                                        </span>
+                                        {% endif %}
+
+                                        {% if lesson.grade_today %}
+                                        <span class="badge
+                                            {% if lesson.grade_today.grade == 5 %}bg-success
+                                            {% elif lesson.grade_today.grade == 4 %}bg-info
+                                            {% elif lesson.grade_today.grade == 3 %}bg-warning
+                                            {% else %}bg-danger{% endif %} ms-1">
+                                            {{ lesson.grade_today.grade }}
+                                        </span>
+                                        {% endif %}
+                                    {% endif %}
+                                </div>
+                            </div>
+                            {% else %}
+                            <div class="no-lesson text-muted">
+                                <i class="bi bi-dash"></i>
+                            </div>
+                            {% endif %}
+                        {% endwith %}
+                    </td>
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Легенда -->
+    <div class="schedule-legend mt-3">
+        <div class="row">
+            <div class="col-md-4">
+                <div class="d-flex align-items-center mb-2">
+                    <div class="legend-color current-lesson me-2"></div>
+                    <small>Текущий урок</small>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="d-flex align-items-center mb-2">
+                    <span class="badge bg-warning me-2">
+                        <i class="bi bi-journal-text"></i>
+                    </span>
+                    <small>Домашнее задание</small>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="d-flex align-items-center mb-2">
+                    <span class="badge bg-success me-2">5</span>
+                    <small>Оценка за урок</small>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .schedule-table {
+        background: white;
+        border-radius: 8px;
+        overflow: hidden;
+    }
+
+    .time-cell {
+        background: #f8f9fc;
+        font-weight: bold;
+        text-align: center;
+        vertical-align: middle;
+    }
+
+    .lesson-cell {
+        min-height: 80px;
+        padding: 8px;
+        cursor: pointer;
+        transition: all 0.2s;
+    }
+
+    .lesson-cell:hover {
+        background-color: #f0f3ff;
+    }
+
+    .lesson-cell.current-lesson {
+        background-color: #e3f2fd;
+        border: 2px solid #2196f3;
+    }
+
+    .lesson-content {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+    }
+
+    .subject-name {
+        font-weight: 600;
+        font-size: 0.9em;
+        margin-bottom: 4px;
+    }
+
+    .teacher-name {
+        color: #6c757d;
+        font-size: 0.8em;
+    }
+
+    .lesson-footer {
+        margin-top: 8px;
+    }
+
+    .no-lesson {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+        font-size: 1.5em;
+    }
+
+    .legend-color {
+        width: 20px;
+        height: 20px;
+        border-radius: 4px;
+    }
+
+    .legend-color.current-lesson {
+        background-color: #e3f2fd;
+        border: 1px solid #2196f3;
+    }
+</style>
+
+<script>
+    // Инициализация тултипов
+    document.addEventListener('DOMContentLoaded', function() {
+        var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
+        var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+            return new bootstrap.Tooltip(tooltipTriggerEl)
+        });
+
+        // Клик по ячейке урока
+        document.querySelectorAll('.lesson-cell').forEach(cell => {
+            cell.addEventListener('click', function() {
+                const lessonContent = this.querySelector('.lesson-content');
+                if (lessonContent) {
+                    const subject = lessonContent.querySelector('.subject-name').textContent;
+                    const teacher = lessonContent.querySelector('.teacher-name').textContent;
+                    const room = lessonContent.querySelector('.badge.bg-secondary').textContent;
+
+                    // Можно показать модальное окно с детальной информацией
+                    alert(`Предмет: ${subject}\nУчитель: ${teacher}\nКабинет: ${room}`);
+                }
+            });
+        });
+    });
+</script>

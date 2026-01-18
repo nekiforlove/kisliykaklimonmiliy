@@ -1,0 +1,426 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Расписание - {{ teacher.user.get_full_name }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .schedule-day {
+        background: white;
+        border-radius: 10px;
+        padding: 20px;
+        margin-bottom: 20px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+
+    .day-header {
+        background: linear-gradient(135deg, #4e73df 0%, #224abe 100%);
+        color: white;
+        padding: 15px;
+        border-radius: 8px;
+        margin-bottom: 15px;
+    }
+
+    .lesson-item {
+        border: 1px solid #e3e6f0;
+        border-radius: 8px;
+        padding: 15px;
+        margin-bottom: 10px;
+        transition: all 0.3s;
+    }
+
+    .lesson-item:hover {
+        background: #f8f9fc;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    }
+
+    .current-lesson {
+        border: 2px solid #36b9cc;
+        background: #e3f2fd;
+    }
+
+    .badge-class {
+        background: #4e73df;
+        color: white;
+        font-size: 0.9em;
+    }
+
+    .empty-schedule {
+        color: #858796;
+        text-align: center;
+        padding: 40px;
+    }
+
+    .today-highlight {
+        border: 3px solid #1cc88a;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Заголовок -->
+    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+        <h1 class="h3 mb-0 text-gray-800">📅 Мое расписание</h1>
+        <div class="d-flex align-items-center">
+            <div class="btn-group" role="group">
+                <button class="btn btn-outline-primary active" id="viewWeek">
+                    <i class="bi bi-calendar-week"></i> Неделя
+                </button>
+                <button class="btn btn-outline-primary" id="viewToday">
+                    <i class="bi bi-calendar-day"></i> Сегодня
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Статистика -->
+    <div class="row mb-4">
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-primary shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
+                                Уроков в неделю
+                            </div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ total_lessons }}</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="bi bi-clock-history fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-success shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
+                                Классы
+                            </div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ classes_count }}</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="bi bi-people fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-info shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
+                                Предметы
+                            </div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ subjects_count }}</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="bi bi-journal-text fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card border-left-warning shadow h-100 py-2">
+                <div class="card-body">
+                    <div class="row no-gutters align-items-center">
+                        <div class="col mr-2">
+                            <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
+                                Сегодня
+                            </div>
+                            <div class="h5 mb-0 font-weight-bold text-gray-800">{{ today_lessons_count }}</div>
+                            <div class="text-muted">{{ today_lessons_text }}</div>
+                        </div>
+                        <div class="col-auto">
+                            <i class="bi bi-calendar-check fa-2x text-gray-300"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Расписание на неделю -->
+    <div id="weekSchedule">
+        <div class="row">
+            {% for day_name, lessons in schedule_by_day.items %}
+            <div class="col-lg-6 col-xl-4 mb-4">
+                <div class="schedule-day {% if day_name == today_day %}today-highlight{% endif %}">
+                    <div class="day-header">
+                        <h5 class="mb-0">
+                            <i class="bi bi-calendar-day"></i> {{ day_name }}
+                            {% if day_name == today_day %}
+                            <span class="badge bg-success float-end">Сегодня</span>
+                            {% endif %}
+                        </h5>
+                    </div>
+
+                    {% if lessons %}
+                        {% for lesson in lessons %}
+                        <div class="lesson-item {% if lesson.is_current %}current-lesson{% endif %}">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <div>
+                                    <h6 class="mb-1">{{ lesson.subject.name }}</h6>
+                                    <span class="badge badge-class">{{ lesson.student_class }}</span>
+                                </div>
+                                <div class="text-end">
+                                    <div class="text-primary fw-bold">{{ lesson.get_time_slot_display }}</div>
+                                    <small class="text-muted">Каб. {{ lesson.room }}</small>
+                                </div>
+                            </div>
+
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <small class="text-muted">
+                                        <i class="bi bi-people"></i>
+                                        {{ lesson.student_class.students.count }} учеников
+                                    </small>
+                                </div>
+                                <div>
+                                    {% if lesson.has_homework %}
+                                    <span class="badge bg-warning" title="Есть домашнее задание">
+                                        <i class="bi bi-journal-text"></i> ДЗ
+                                    </span>
+                                    {% endif %}
+
+                                    {% if lesson.has_grades %}
+                                    <span class="badge bg-info" title="Есть оценки">
+                                        <i class="bi bi-star"></i> Оценки
+                                    </span>
+                                    {% endif %}
+                                </div>
+                            </div>
+
+                            <div class="mt-3">
+                                <div class="btn-group btn-group-sm w-100">
+                                    <a href="{% url 'homework_management' %}?lesson={{ lesson.id }}"
+                                       class="btn btn-outline-primary">
+                                        <i class="bi bi-journal-plus"></i> ДЗ
+                                    </a>
+                                    <a href="{% url 'teacher_gradebook' %}?class={{ lesson.student_class.id }}&subject={{ lesson.subject.id }}"
+                                       class="btn btn-outline-success">
+                                        <i class="bi bi-journal-check"></i> Оценки
+                                    </a>
+                                    <button class="btn btn-outline-info"
+                                            onclick="showLessonInfo({{ lesson.id }})">
+                                        <i class="bi bi-info-circle"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="empty-schedule">
+                            <i class="bi bi-emoji-smile fa-3x mb-3"></i>
+                            <h5>Выходной!</h5>
+                            <p>Уроков на этот день нет.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% empty %}
+            <div class="col-12">
+                <div class="card shadow">
+                    <div class="card-body text-center py-5">
+                        <i class="bi bi-calendar-x fa-3x text-muted mb-3"></i>
+                        <h5>Расписание не настроено</h5>
+                        <p class="text-muted">
+                            Ваше расписание уроков еще не настроено. Обратитесь к администратору.
+                        </p>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Сегодняшние уроки (скрыто по умолчанию) -->
+    <div id="todaySchedule" style="display: none;">
+        <div class="card shadow">
+            <div class="card-header py-3 bg-success text-white">
+                <h6 class="m-0 font-weight-bold">
+                    <i class="bi bi-calendar-check"></i> Сегодняшние уроки
+                </h6>
+            </div>
+            <div class="card-body">
+                {% if today_lessons %}
+                    {% for lesson in today_lessons %}
+                    <div class="lesson-item current-lesson mb-3">
+                        <div class="row align-items-center">
+                            <div class="col-md-3">
+                                <strong>{{ lesson.get_time_slot_display }}</strong>
+                            </div>
+                            <div class="col-md-3">
+                                <h6 class="mb-0">{{ lesson.subject.name }}</h6>
+                                <small class="text-muted">{{ lesson.student_class }}</small>
+                            </div>
+                            <div class="col-md-3">
+                                <span class="badge bg-secondary">Каб. {{ lesson.room }}</span>
+                            </div>
+                            <div class="col-md-3 text-end">
+                                <div class="btn-group">
+                                    <a href="{% url 'homework_management' %}?lesson={{ lesson.id }}"
+                                       class="btn btn-primary btn-sm">
+                                        <i class="bi bi-journal-plus"></i> ДЗ
+                                    </a>
+                                    <a href="#" class="btn btn-success btn-sm">
+                                        <i class="bi bi-journal-check"></i> Журнал
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="text-center py-4">
+                        <i class="bi bi-emoji-smile fa-3x text-muted mb-3"></i>
+                        <h5>Сегодня уроков нет!</h5>
+                        <p class="text-muted">Можно отдохнуть или подготовиться к следующим занятиям.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Список классов -->
+    <div class="card shadow mt-4">
+        <div class="card-header py-3">
+            <h6 class="m-0 font-weight-bold text-primary">
+                <i class="bi bi-people-fill"></i> Мои классы
+            </h6>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                {% for class in teacher_classes %}
+                <div class="col-md-4 mb-3">
+                    <div class="card border-left-primary h-100">
+                        <div class="card-body">
+                            <h5 class="card-title">{{ class.grade }}{{ class.letter }}</h5>
+                            <p class="card-text">
+                                <small class="text-muted">
+                                    {{ class.specialization.name }}<br>
+                                    Кл. руководитель: {{ class.class_teacher.get_full_name }}<br>
+                                    Учеников: {{ class.students.count }}
+                                </small>
+                            </p>
+                            <a href="{% url 'teacher_gradebook' %}?class={{ class.id }}"
+                               class="btn btn-outline-primary btn-sm">
+                                <i class="bi bi-journal-text"></i> Журнал
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="col-12 text-center">
+                    <i class="bi bi-people fa-3x text-muted mb-3"></i>
+                    <p class="text-muted">Классы не назначены</p>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно информации об уроке -->
+<div class="modal fade" id="lessonInfoModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Информация об уроке</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="lessonInfoContent">
+                <!-- Контент загружается через JS -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Закрыть</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function showLessonInfo(lessonId) {
+        // Загрузка информации об уроке
+        fetch(`/api/lesson/${lessonId}/info/`)
+            .then(response => response.json())
+            .then(data => {
+                const content = `
+                    <h6>${data.subject} - ${data.class}</h6>
+                    <p><strong>Время:</strong> ${data.time}</p>
+                    <p><strong>Кабинет:</strong> ${data.room}</p>
+                    <p><strong>Учеников:</strong> ${data.students_count}</p>
+                    ${data.homework ? `<p><strong>Домашнее задание:</strong> ${data.homework}</p>` : ''}
+                    ${data.next_lesson ? `<p><strong>Следующий урок:</strong> ${data.next_lesson}</p>` : ''}
+                `;
+                document.getElementById('lessonInfoContent').innerHTML = content;
+                new bootstrap.Modal(document.getElementById('lessonInfoModal')).show();
+            })
+            .catch(error => {
+                document.getElementById('lessonInfoContent').innerHTML = `
+                    <div class="alert alert-danger">
+                        Ошибка загрузки информации об уроке
+                    </div>
+                `;
+                new bootstrap.Modal(document.getElementById('lessonInfoModal')).show();
+            });
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        // Переключение между видами расписания
+        const viewWeek = document.getElementById('viewWeek');
+        const viewToday = document.getElementById('viewToday');
+        const weekSchedule = document.getElementById('weekSchedule');
+        const todaySchedule = document.getElementById('todaySchedule');
+
+        viewWeek.addEventListener('click', function() {
+            viewWeek.classList.add('active');
+            viewToday.classList.remove('active');
+            weekSchedule.style.display = 'block';
+            todaySchedule.style.display = 'none';
+        });
+
+        viewToday.addEventListener('click', function() {
+            viewToday.classList.add('active');
+            viewWeek.classList.remove('active');
+            weekSchedule.style.display = 'none';
+            todaySchedule.style.display = 'block';
+        });
+
+        // Подсветка текущего урока
+        const now = new Date();
+        const currentHour = now.getHours();
+        const currentMinute = now.getMinutes();
+        const currentTime = currentHour + currentMinute / 60;
+
+        document.querySelectorAll('.lesson-item').forEach(item => {
+            const timeText = item.querySelector('.text-primary')?.textContent;
+            if (timeText) {
+                const [startStr, endStr] = timeText.split('-');
+                const [startHour, startMinute] = startStr.split(':').map(Number);
+                const [endHour, endMinute] = endStr.split(':').map(Number);
+
+                const startTime = startHour + startMinute / 60;
+                const endTime = endHour + endMinute / 60;
+
+                if (currentTime >= startTime && currentTime <= endTime) {
+                    item.classList.add('current-lesson');
+                    item.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            }
+        });
+    });
+</script>
+{% endblock %}
